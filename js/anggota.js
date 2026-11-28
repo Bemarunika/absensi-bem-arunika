@@ -29,17 +29,27 @@ async function loadRapatAktif() {
     });
 }
 async function loadDaftarAnggota() {
-    const { data: members } = await supabaseClient.from('profiles').select('id, nama, kementerian').eq('role', 'anggota').order('nama', { ascending: true });
+    const { data: members } = await supabaseClient
+        .from('profiles')
+        .select('id, nama, kementerian')
+        .eq('role', 'anggota')
+        .eq('status_aktif', true)
+        .order('nama', { ascending: true });
+
     allMembers = members || [];
     const select = document.getElementById('select-anggota');
     select.innerHTML = '<option value="" disabled>-- Pilih Nama Anggota --</option>';
+
     allMembers.forEach(m => {
         const opt = document.createElement('option');
-        opt.value = m.id; opt.textContent = m.nama;
+        opt.value = m.id;
+        opt.textContent = m.nama;
         if (m.id === currentUser.id) opt.selected = true;
         select.appendChild(opt);
     });
+
     document.getElementById('auto-kementerian').value = currentUser.kementerian;
+
     select.addEventListener('change', (e) => {
         const found = allMembers.find(m => m.id === e.target.value);
         document.getElementById('auto-kementerian').value = found ? found.kementerian : '';

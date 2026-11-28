@@ -39,7 +39,7 @@
                 <button onclick="showSection('input-rapat')" id="nav-input-rapat" class="nav-btn flex items-center gap-2.5 px-4 py-3 rounded-xl text-left text-slate-600 hover:bg-slate-100 whitespace-nowrap">Input Rapat</button>
                 <button onclick="showSection('daftar-rapat')" id="nav-daftar-rapat" class="nav-btn flex items-center gap-2.5 px-4 py-3 rounded-xl text-left text-slate-600 hover:bg-slate-100 whitespace-nowrap">Daftar & Kontrol Rapat</button>
                 <button onclick="showSection('rekap')" id="nav-rekap" class="nav-btn flex items-center gap-2.5 px-4 py-3 rounded-xl text-left text-slate-600 hover:bg-slate-100 whitespace-nowrap">Rekap & Export Excel</button>
-                <button onclick="showSection('anggota')" id="nav-anggota" class="nav-btn flex items-center gap-2.5 px-4 py-3 rounded-xl text-left text-slate-600 hover:bg-slate-100 whitespace-nowrap">Daftar Anggota (CRUD)</button>
+                <button onclick="showSection('anggota')" id="nav-anggota" class="nav-btn flex items-center gap-2.5 px-4 py-3 rounded-xl text-left text-slate-600 hover:bg-slate-100 whitespace-nowrap">Daftar Anggota</button>
             </nav>
         </aside>
         <main class="flex-grow p-4 sm:p-6 lg:p-8 space-y-6 overflow-x-hidden">
@@ -144,7 +144,7 @@
             <section id="sec-anggota" class="admin-section hidden space-y-6">
                 <div class="flex items-center justify-between gap-4">
                     <div>
-                        <h2 class="text-xl font-extrabold text-slate-900">Daftar Anggota (CRUD)</h2>
+                        <h2 class="text-xl font-extrabold text-slate-900">Daftar Anggota</h2>
                         <p class="text-xs text-slate-500">Data registrasi anggota otomatis masuk ke daftar ini</p>
                     </div>
                     <button onclick="tambahAnggotaManual()" class="px-4 py-2.5 rounded-xl bg-slate-900 text-amber-300 font-extrabold text-xs">+ Tambah Anggota</button>
@@ -153,7 +153,13 @@
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm">
                             <thead class="bg-slate-100 text-xs uppercase text-slate-600">
-                                <tr><th class="py-3.5 px-4">Nama Lengkap</th><th class="py-3.5 px-4">NIM</th><th class="py-3.5 px-4">Kementerian</th><th class="py-3.5 px-4 text-right">Aksi</th></tr>
+                                <tr>
+                                    <th class="py-3.5 px-4">Nama Lengkap</th>
+                                    <th class="py-3.5 px-4">NIM</th>
+                                    <th class="py-3.5 px-4">Kementerian</th>
+                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-4 text-right">Aksi</th>
+                                </tr>
                             </thead>
                             <tbody id="tabel-daftar-anggota" class="divide-y divide-slate-100"></tbody>
                         </table>

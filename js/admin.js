@@ -1,5 +1,6 @@
 let chartUtamaInstance = null, chartKemInstance = null;
 let dataProfiles = [], dataRapat = [], dataPresensi = [];
+
 document.addEventListener('DOMContentLoaded', async () => {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { window.location.href = 'index.html'; return; }
@@ -8,6 +9,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('admin-badge').textContent = `Admin: ${profile.nama}`;
     await refreshAllData();
 });
+
 function showSection(sectionId) {
     document.querySelectorAll('.admin-section').forEach(el => el.classList.add('hidden'));
     document.getElementById(`sec-${sectionId}`).classList.remove('hidden');
@@ -15,19 +17,28 @@ function showSection(sectionId) {
     const activeBtn = document.getElementById(`nav-${sectionId}`);
     activeBtn.classList.add('nav-active'); activeBtn.classList.remove('text-slate-600');
 }
+
 async function refreshAllData() {
     const [resProfiles, resRapat, resPresensi] = await Promise.all([
         supabaseClient.from('profiles').select('*').eq('role', 'anggota').order('nama'),
         supabaseClient.from('rapat').select('*').order('tanggal', { ascending: false }),
         supabaseClient.from('presensi').select('*, rapat(tanggal, judul_rapat), profiles(nama, kementerian)')
     ]);
-    dataProfiles = resProfiles.data || []; dataRapat = resRapat.data || []; dataPresensi = resPresensi.data || [];
-    document.getElementById('stat-anggota').textContent = dataProfiles.length;
+    dataProfiles = resProfiles.data || [];
+    dataRapat = resRapat.data || [];
+    dataPresensi = resPresensi.data || [];
+
+    document.getElementById('stat-anggota').textContent = dataProfiles.filter(m => m.status_aktif !== false).length;
     document.getElementById('stat-rapat').textContent = dataRapat.length;
     document.getElementById('stat-hadir').textContent = dataPresensi.filter(p => p.status === 'Hadir').length;
     document.getElementById('stat-tidak-hadir').textContent = dataPresensi.filter(p => p.status !== 'Hadir').length;
-    renderChartUtama(); renderDaftarRapat(); renderRekap(); renderDaftarAnggota();
+
+    renderChartUtama();
+    renderDaftarRapat();
+    renderRekap();
+    renderDaftarAnggota();
 }
+
 function renderChartUtama() {
     const mode = document.getElementById('filter-chart-utama').value;
     const grouped = {};
@@ -56,6 +67,7 @@ function renderChartUtama() {
         options: { responsive: true, maintainAspectRatio: false }
     });
 }
+
 document.getElementById('form-tambah-rapat').addEventListener('submit', async (e) => {
     e.preventDefault();
     const judul_rapat = document.getElementById('rapat-judul').value.trim();
@@ -65,25 +77,32 @@ document.getElementById('form-tambah-rapat').addEventListener('submit', async (e
     if (error) { Swal.fire('Gagal', error.message, 'error'); return; }
     e.target.reset();
     Swal.fire('Berhasil!', 'Rapat baru telah dibuka.', 'success');
-    await refreshAllData(); showSection('daftar-rapat');
+    await refreshAllData();
+    showSection('daftar-rapat');
 });
+
 function renderDaftarRapat() {
     const tbody = document.getElementById('tabel-daftar-rapat');
     tbody.innerHTML = dataRapat.map(r => `<tr><td class="py-3.5 px-4"><p class="font-bold text-slate-900">${r.judul_rapat}</p><p class="text-xs text-slate-500">${r.agenda}</p></td><td class="py-3.5 px-4 text-xs font-medium">${formatTanggalIndo(r.tanggal)}</td><td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${r.status === 'aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'}">${r.status === 'aktif' ? 'Aktif' : 'Selesai'}</span></td><td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap"><button onclick="bukaKelolaAbsen('${r.id}', '${r.judul_rapat}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs">Kelola Absen</button>${r.status === 'aktif' ? `<button onclick="selesaikanRapat('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs">Selesaikan</button>` : ''}<button onclick="editRapat('${r.id}', '${r.judul_rapat}', '${r.agenda}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-600 font-bold text-xs">Edit</button><button onclick="hapusRapat('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs">Hapus</button></td></tr>`).join('');
 }
+
 async function bukaKelolaAbsen(rapatId, judulRapat) {
     document.getElementById('panel-kelola-absen').classList.remove('hidden');
     document.getElementById('kelola-judul-rapat').textContent = judulRapat;
     const presensiRapat = dataPresensi.filter(p => p.rapat_id === rapatId);
     const tbody = document.getElementById('tabel-kelola-presensi');
 
-    tbody.innerHTML = dataProfiles.map(m => {
+    // Anggota nonaktif tidak dimunculkan di daftar absensi, kecuali jika sudah punya catatan rekap historis
+    const anggotaTampil = dataProfiles.filter(m =>
+        m.status_aktif !== false || presensiRapat.some(p => p.user_id === m.id)
+    );
+
+    tbody.innerHTML = anggotaTampil.map(m => {
         const record = presensiRapat.find(p => p.user_id === m.id);
         const status = record ? record.status : 'Belum Absen';
         const badgeColor = status === 'Hadir' ? 'bg-emerald-100 text-emerald-700' :
                            status === 'Belum Absen' ? 'bg-slate-100 text-slate-500' : 'bg-amber-100 text-amber-800';
 
-        // Tombol absen manual (Izin/Sakit/Alpha) HANYA muncul jika anggota BELUM Hadir
         const aksiManual = status === 'Hadir'
             ? `<span class="text-xs font-semibold text-emerald-600 italic">✓ Tercatat Hadir</span>`
             : `<div class="space-x-1">
@@ -100,20 +119,26 @@ async function bukaKelolaAbsen(rapatId, judulRapat) {
         </tr>`;
     }).join('');
 }
+
 async function setStatusManual(rapatId, userId, status, judulRapat) {
     const { error } = await supabaseClient.from('presensi').upsert({ rapat_id: rapatId, user_id: userId, status }, { onConflict: 'rapat_id,user_id' });
     if (error) { Swal.fire('Error', error.message, 'error'); return; }
-    await refreshAllData(); bukaKelolaAbsen(rapatId, judulRapat);
+    await refreshAllData();
+    bukaKelolaAbsen(rapatId, judulRapat);
 }
+
 async function selesaikanRapat(id) { await supabaseClient.from('rapat').update({ status: 'selesai' }).eq('id', id); await refreshAllData(); }
+
 async function editRapat(id, oldJudul, oldAgenda) {
     const { value: v } = await Swal.fire({ title: 'Edit Rapat', html: `<input id="swal-judul" class="swal2-input" value="${oldJudul}"><input id="swal-agenda" class="swal2-input" value="${oldAgenda}">`, preConfirm: () => [document.getElementById('swal-judul').value, document.getElementById('swal-agenda').value] });
     if (v) { await supabaseClient.from('rapat').update({ judul_rapat: v[0], agenda: v[1] }).eq('id', id); await refreshAllData(); }
 }
+
 async function hapusRapat(id) {
     const c = await Swal.fire({ title: 'Hapus Rapat?', icon: 'warning', showCancelButton: true });
     if (c.isConfirmed) { await supabaseClient.from('rapat').delete().eq('id', id); await refreshAllData(); }
 }
+
 function renderRekap() {
     const mode = document.getElementById('filter-chart-kementerian').value;
     const kementerianMap = {};
@@ -141,12 +166,16 @@ function renderRekap() {
         },
         options: { responsive: true, maintainAspectRatio: false }
     });
+
+    // Seluruh dataProfiles (termasuk yang nonaktif) tetap masuk rekap & export Excel
     const tbody = document.getElementById('tabel-rekap-excel');
     tbody.innerHTML = dataProfiles.map((m, idx) => {
         const logs = dataPresensi.filter(p => p.user_id === m.id);
-        return `<tr><td class="py-3 px-4">${idx + 1}</td><td class="py-3 px-4 font-bold">${m.nama}</td><td class="py-3 px-4 text-xs">${m.kementerian}</td><td class="py-3 px-4 text-center font-bold text-emerald-600">${logs.filter(p => p.status === 'Hadir').length}</td><td class="py-3 px-4 text-center font-bold text-blue-600">${logs.filter(p => p.status === 'Izin').length}</td><td class="py-3 px-4 text-center font-bold text-amber-600">${logs.filter(p => p.status === 'Sakit').length}</td><td class="py-3 px-4 text-center font-bold text-rose-600">${logs.filter(p => p.status === 'Alpha').length}</td></tr>`;
+        const labelNonaktif = m.status_aktif === false ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 ml-1">Nonaktif</span>` : '';
+        return `<tr><td class="py-3 px-4">${idx + 1}</td><td class="py-3 px-4 font-bold">${m.nama}${labelNonaktif}</td><td class="py-3 px-4 text-xs">${m.kementerian}</td><td class="py-3 px-4 text-center font-bold text-emerald-600">${logs.filter(p => p.status === 'Hadir').length}</td><td class="py-3 px-4 text-center font-bold text-blue-600">${logs.filter(p => p.status === 'Izin').length}</td><td class="py-3 px-4 text-center font-bold text-amber-600">${logs.filter(p => p.status === 'Sakit').length}</td><td class="py-3 px-4 text-center font-bold text-rose-600">${logs.filter(p => p.status === 'Alpha').length}</td></tr>`;
     }).join('');
 }
+
 function exportToExcel() {
     const rows = dataProfiles.map((m, idx) => {
         const logs = dataPresensi.filter(p => p.user_id === m.id);
@@ -154,6 +183,7 @@ function exportToExcel() {
             No: idx + 1,
             Nama: m.nama,
             Kementerian: m.kementerian,
+            Status_Akun: m.status_aktif === false ? 'Nonaktif' : 'Aktif',
             Hadir: logs.filter(p => p.status === 'Hadir').length,
             Izin: logs.filter(p => p.status === 'Izin').length,
             Sakit: logs.filter(p => p.status === 'Sakit').length,
@@ -165,20 +195,64 @@ function exportToExcel() {
     XLSX.utils.book_append_sheet(wb, ws, 'Rekap Absensi Arunika');
     XLSX.writeFile(wb, 'Rekap_Absensi_BEM_Kabinet_Arunika.xlsx');
 }
+
 function renderDaftarAnggota() {
     const tbody = document.getElementById('tabel-daftar-anggota');
-    tbody.innerHTML = dataProfiles.map(m => `<tr><td class="py-3.5 px-4 font-bold">${m.nama}</td><td class="py-3.5 px-4 text-xs">${m.nim || '-'}</td><td class="py-3.5 px-4 text-xs">${m.kementerian}</td><td class="py-3.5 px-4 text-right space-x-1"><button onclick="editAnggota('${m.id}', '${m.nama}', '${m.kementerian}')" class="px-2.5 py-1 rounded bg-blue-50 text-blue-600 text-xs font-bold">Edit</button><button onclick="hapusAnggota('${m.id}')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button></td></tr>`).join('');
+    tbody.innerHTML = dataProfiles.map(m => {
+        const isAktif = m.status_aktif !== false;
+        const badgeStatus = isAktif
+            ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Aktif</span>`
+            : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-600">Nonaktif</span>`;
+
+        const btnToggle = isAktif
+            ? `<button onclick="toggleStatusAnggota('${m.id}', false, '${m.nama}')" class="px-2.5 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Nonaktifkan</button>`
+            : `<button onclick="toggleStatusAnggota('${m.id}', true, '${m.nama}')" class="px-2.5 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold">Aktifkan</button>`;
+
+        return `<tr class="${isAktif ? '' : 'bg-slate-50/80 opacity-75'}">
+            <td class="py-3.5 px-4 font-bold">${m.nama}</td>
+            <td class="py-3.5 px-4 text-xs">${m.nim || '-'}</td>
+            <td class="py-3.5 px-4 text-xs">${m.kementerian}</td>
+            <td class="py-3.5 px-4">${badgeStatus}</td>
+            <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                ${btnToggle}
+                <button onclick="editAnggota('${m.id}', '${m.nama}', '${m.kementerian}')" class="px-2.5 py-1 rounded bg-blue-50 text-blue-600 text-xs font-bold">Edit</button>
+                <button onclick="hapusAnggota('${m.id}')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button>
+            </td>
+        </tr>`;
+    }).join('');
 }
+
+async function toggleStatusAnggota(id, statusBaru, nama) {
+    const aksiText = statusBaru ? 'mengaktifkan kembali' : 'menonaktifkan';
+    const confirm = await Swal.fire({
+        title: `${statusBaru ? 'Aktifkan' : 'Nonaktifkan'} Anggota?`,
+        text: `Yakin ingin ${aksiText} ${nama}? Data rekap absensi tetap tersimpan.`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Lanjutkan'
+    });
+    if (!confirm.isConfirmed) return;
+
+    const { error } = await supabaseClient.from('profiles').update({ status_aktif: statusBaru }).eq('id', id);
+    if (error) { Swal.fire('Gagal', error.message, 'error'); return; }
+
+    Swal.fire('Berhasil!', `Status ${nama} sekarang ${statusBaru ? 'Aktif' : 'Nonaktif'}.`, 'success');
+    await refreshAllData();
+}
+
 async function tambahAnggotaManual() {
     const { value: v } = await Swal.fire({ title: 'Tambah Anggota Manual', html: '<input id="add-nama" class="swal2-input" placeholder="Nama Lengkap"><input id="add-nim" class="swal2-input" placeholder="NIM"><input id="add-kem" class="swal2-input" placeholder="Kementerian">', preConfirm: () => [document.getElementById('add-nama').value, document.getElementById('add-nim').value, document.getElementById('add-kem').value] });
-    if (v && v[0]) { await supabaseClient.from('profiles').insert([{ id: crypto.randomUUID(), nama: v[0], nim: v[1], kementerian: v[2], role: 'anggota' }]); await refreshAllData(); }
+    if (v && v[0]) { await supabaseClient.from('profiles').insert([{ id: crypto.randomUUID(), nama: v[0], nim: v[1], kementerian: v[2], role: 'anggota', status_aktif: true }]); await refreshAllData(); }
 }
+
 async function editAnggota(id, oldNama, oldKem) {
     const { value: v } = await Swal.fire({ title: 'Edit Data Anggota', html: `<input id="ed-nama" class="swal2-input" value="${oldNama}"><input id="ed-kem" class="swal2-input" value="${oldKem}">`, preConfirm: () => [document.getElementById('ed-nama').value, document.getElementById('ed-kem').value] });
     if (v) { await supabaseClient.from('profiles').update({ nama: v[0], kementerian: v[1] }).eq('id', id); await refreshAllData(); }
 }
+
 async function hapusAnggota(id) {
     const c = await Swal.fire({ title: 'Hapus Anggota?', icon: 'warning', showCancelButton: true });
     if (c.isConfirmed) { await supabaseClient.from('profiles').delete().eq('id', id); await refreshAllData(); }
 }
+
 async function logoutAdmin() { await supabaseClient.auth.signOut(); window.location.href = 'index.html'; }

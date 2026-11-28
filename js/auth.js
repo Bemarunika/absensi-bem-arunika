@@ -18,9 +18,36 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (session) redirectByRole(session.user.id);
 });
 async function redirectByRole(userId) {
-    const { data: profile } = await supabaseClient.from('profiles').select('role').eq('id', userId).single();
-    if (profile && profile.role === 'admin') window.location.href = 'admin.html';
-    else if (profile) window.location.href = 'anggota.html';
+    const { data: profile } = await supabaseClient
+        .from('profiles')
+        .select('role, status_aktif')
+        .eq('id', userId)
+        .single();
+
+    if (!profile) return;
+
+    if (profile.role === 'admin') {
+        window.location.href = 'admin.html';
+        return;
+    }
+
+    // Cek apakah akun anggota dinonaktifkan admin
+    if (profile.status_aktif === false) {
+        await supabaseClient.auth.signOut();
+        Swal.fire(
+            'Akun Dinonaktifkan',
+            'Status keanggotaan kamu sedang nonaktif. Hubungi Admin BEM Kabinet Arunika untuk informasi lebih lanjut.',
+            'warning'
+        );
+        const btn = document.getElementById('btn-login');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Masuk ke Dashboard →';
+        }
+        return;
+    }
+
+    window.location.href = 'anggota.html';
 }
 document.getElementById('form-login').addEventListener('submit', async (e) => {
     e.preventDefault();
