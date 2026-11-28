@@ -76,11 +76,28 @@ async function bukaKelolaAbsen(rapatId, judulRapat) {
     document.getElementById('kelola-judul-rapat').textContent = judulRapat;
     const presensiRapat = dataPresensi.filter(p => p.rapat_id === rapatId);
     const tbody = document.getElementById('tabel-kelola-presensi');
+
     tbody.innerHTML = dataProfiles.map(m => {
         const record = presensiRapat.find(p => p.user_id === m.id);
         const status = record ? record.status : 'Belum Absen';
-        const badgeColor = status === 'Hadir' ? 'bg-emerald-100 text-emerald-700' : status === 'Belum Absen' ? 'bg-slate-100 text-slate-500' : 'bg-amber-100 text-amber-800';
-        return `<tr><td class="py-3 px-3 font-bold">${m.nama}</td><td class="py-3 px-3 text-xs text-slate-600">${m.kementerian}</td><td class="py-3 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeColor}">${status}</span></td><td class="py-3 px-3 space-x-1"><button onclick="setStatusManual('${rapatId}', '${m.id}', 'Izin', '${judulRapat}')" class="px-2.5 py-1 rounded bg-blue-100 text-blue-800 text-xs font-bold">Izin</button><button onclick="setStatusManual('${rapatId}', '${m.id}', 'Sakit', '${judulRapat}')" class="px-2.5 py-1 rounded bg-amber-100 text-amber-800 text-xs font-bold">Sakit</button><button onclick="setStatusManual('${rapatId}', '${m.id}', 'Alpha', '${judulRapat}')" class="px-2.5 py-1 rounded bg-rose-100 text-rose-800 text-xs font-bold">Alpha</button></td></tr>`;
+        const badgeColor = status === 'Hadir' ? 'bg-emerald-100 text-emerald-700' :
+                           status === 'Belum Absen' ? 'bg-slate-100 text-slate-500' : 'bg-amber-100 text-amber-800';
+
+        // Tombol absen manual (Izin/Sakit/Alpha) HANYA muncul jika anggota BELUM Hadir
+        const aksiManual = status === 'Hadir'
+            ? `<span class="text-xs font-semibold text-emerald-600 italic">✓ Tercatat Hadir</span>`
+            : `<div class="space-x-1">
+                <button onclick="setStatusManual('${rapatId}', '${m.id}', 'Izin', '${judulRapat}')" class="px-2.5 py-1 rounded bg-blue-100 hover:bg-blue-200 text-blue-800 text-xs font-bold">Izin</button>
+                <button onclick="setStatusManual('${rapatId}', '${m.id}', 'Sakit', '${judulRapat}')" class="px-2.5 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold">Sakit</button>
+                <button onclick="setStatusManual('${rapatId}', '${m.id}', 'Alpha', '${judulRapat}')" class="px-2.5 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold">Alpha</button>
+               </div>`;
+
+        return `<tr>
+            <td class="py-3 px-3 font-bold">${m.nama}</td>
+            <td class="py-3 px-3 text-xs text-slate-600">${m.kementerian}</td>
+            <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeColor}">${status}</span></td>
+            <td class="py-3 px-3">${aksiManual}</td>
+        </tr>`;
     }).join('');
 }
 async function setStatusManual(rapatId, userId, status, judulRapat) {
