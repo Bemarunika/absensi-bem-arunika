@@ -255,4 +255,39 @@ async function hapusAnggota(id) {
     if (c.isConfirmed) { await supabaseClient.from('profiles').delete().eq('id', id); await refreshAllData(); }
 }
 
+async function gantiPasswordAdmin() {
+    const { value: passwordBaru } = await Swal.fire({
+        title: 'Ganti Password Admin',
+        input: 'password',
+        inputLabel: 'Masukkan password baru admin (minimal 6 karakter)',
+        inputPlaceholder: 'Ketik password baru...',
+        inputAttributes: {
+            minlength: 6,
+            autocapitalize: 'off',
+            autocorrect: 'off'
+        },
+        showCancelButton: true,
+        confirmButtonText: 'Simpan Password',
+        cancelButtonText: 'Batal',
+        inputValidator: (value) => {
+            if (!value || value.length < 6) {
+                return 'Password minimal 6 karakter!';
+            }
+        }
+    });
+
+    if (!passwordBaru) return;
+
+    const { error } = await supabaseClient.auth.updateUser({
+        password: passwordBaru
+    });
+
+    if (error) {
+        Swal.fire('Gagal Ganti Password', error.message, 'error');
+        return;
+    }
+
+    Swal.fire('Berhasil!', 'Password admin sudah diperbarui.', 'success');
+}
+
 async function logoutAdmin() { await supabaseClient.auth.signOut(); window.location.href = 'index.html'; }
