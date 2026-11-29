@@ -19,6 +19,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
+    if (profile.status_aktif === false) {
+        await supabaseClient.auth.signOut();
+        window.location.href = 'index.html';
+        return;
+    }
+
     currentUser = profile;
     document.getElementById('banner-nama').textContent = profile.nama;
     document.getElementById('banner-kementerian').textContent = `${profile.kementerian} • NIM: ${profile.nim}`;
@@ -27,6 +33,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadDaftarAnggota();
     await loadRiwayatPribadi();
 });
+
+function toggleKeteranganIzin() {
+    const status = document.getElementById('select-status-absen').value;
+    const wrap = document.getElementById('wrap-keterangan-izin');
+    const inputKet = document.getElementById('input-keterangan-izin');
+
+    if (status === 'Izin') {
+        wrap.classList.remove('hidden');
+        inputKet.required = true;
+    } else {
+        wrap.classList.add('hidden');
+        inputKet.required = false;
+        inputKet.value = '';
+    }
+}
 
 async function loadRapatAktif() {
     const { data: rapatList } = await supabaseClient
@@ -93,33 +114,45 @@ document.getElementById('form-absen-anggota').addEventListener('submit', async (
     e.preventDefault();
     const rapatId = document.getElementById('select-rapat').value;
     const anggotaId = document.getElementById('select-anggota').value;
+    const status = document.getElementById('select-status-absen').value;
+    const keterangan = status === 'Izin'
+        ? document.getElementById('input-keterangan-izin').value.trim()
+        : null;
 
     if (!rapatId) {
         Swal.fire('Info', 'Tidak ada rapat aktif saat ini.', 'info');
         return;
     }
 
+    if (status === 'Izin' && !keterangan) {
+        Swal.fire('Perhatian', 'Silakan isi keterangan / alasan izin terlebih dahulu.', 'warning');
+        return;
+    }
+
     const { error } = await supabaseClient
         .from('presensi')
-        .insert([{ rapat_id: rapatId, user_id: anggotaId, status: 'Hadir' }]);
+        .insert([{ rapat_id: rapatId, user_id: anggotaId, status, keterangan }]);
 
     if (error) {
         if (error.code === '23505') {
-            Swal.fire('Sudah Absen', 'Kamu sudah tercatat hadir pada sesi rapat ini.', 'warning');
+            Swal.fire('Sudah Absen', 'Kamu sudah tercatat pada sesi rapat ini.', 'warning');
         } else {
             Swal.fire('Gagal', error.message, 'error');
         }
         return;
     }
 
-    Swal.fire('Presensi Berhasil!', 'Kehadiran kamu telah tercatat.', 'success');
+    e.target.reset();
+    toggleKeteranganIzin();
+    document.getElementById('auto-kementerian').value = currentUser.kementerian;
+    Swal.fire('Presensi Berhasil!', `Status ${status} kamu telah tercatat.`, 'success');
     await loadRiwayatPribadi();
 });
 
 async function loadRiwayatPribadi() {
     const { data } = await supabaseClient
         .from('presensi')
-        .select('status, rapat(judul_rapat, tanggal)')
+        .select('status, keterangan, rapat(judul_rapat, tanggal)')
         .eq('user_id', currentUser.id)
         .order('waktu_absen', { ascending: false });
 
@@ -129,7 +162,25 @@ async function loadRiwayatPribadi() {
         return;
     }
 
-    tbody.innerHTML = data.map(item => `<tr><td class="py-3 px-2 font-semibold text-slate-800">${item.rapat?.judul_rapat || '-'}</td><td class="py-3 px-2 text-slate-500 text-xs">${formatTanggalIndo(item.rapat?.tanggal)}</td><td class="py-3 px-2"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">${item.status}</span></td></tr>`).join('');
+    tbody.innerHTML = data.map(item => {
+        const badgeClass = item.status === 'Hadir'
+            ? 'bg-emerald-100 text-emerald-700'
+            : item.status === 'Izin'
+                ? 'bg-blue-100 text-blue-700'
+                : 'bg-amber-100 text-amber-800';
+        const ketText = item.keterangan
+            ? `<p class="text-[11px] text-slate-500 mt-0.5">Ket: ${item.keterangan}</p>`
+            : '';
+
+        return `<tr>
+            <td class="py-3 px-2 font-semibold text-slate-800">${item.rapat?.judul_rapat || '-'}</td>
+            <td class="py-3 px-2 text-slate-500 text-xs">${formatTanggalIndo(item.rapat?.tanggal)}</td>
+            <td class="py-3 px-2">
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">${item.status}</span>
+                ${ketText}
+            </td>
+        </tr>`;
+    }).join('');
 }
 
 async function gantiPasswordAnggota() {

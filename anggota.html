@@ -57,45 +57,49 @@
                 </div>
                 <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">Live</span>
             </div>
-            <form id="form-absen-anggota" class="space-y-5">
+            <form id="form-absen-anggota" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">1. Pilih
-                        Agenda Rapat Berlangsung</label>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Pilih Sesi Rapat
+                        Aktif</label>
                     <select id="select-rapat" required
-                        class="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm font-semibold">
-                        <option value="">Memuat daftar rapat aktif...</option>
-                    </select>
-                    <p id="detail-agenda" class="text-xs text-slate-500 mt-1.5 italic"></p>
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold"></select>
+                    <p id="detail-agenda" class="text-xs text-amber-700 font-medium mt-1.5"></p>
                 </div>
+
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">2. Nama
-                        Anggota Terdaftar</label>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Nama Anggota</label>
                     <select id="select-anggota" required
-                        class="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm font-semibold">
-                        <option value="">Memuat daftar anggota...</option>
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold"></select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Kementerian</label>
+                    <input type="text" id="auto-kementerian" readonly
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 text-sm font-semibold">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Status Kehadiran</label>
+                    <select id="select-status-absen" required onchange="toggleKeteranganIzin()"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold">
+                        <option value="Hadir" selected>Hadir</option>
+                        <option value="Izin">Izin</option>
+                        <option value="Sakit">Sakit</option>
                     </select>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">3. Kementerian
-                        (Otomatis)</label>
-                    <input type="text" id="auto-kementerian" readonly placeholder="Otomatis terisi sesuai nama anggota"
-                        class="w-full px-4 py-3.5 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-950 font-bold text-sm cursor-not-allowed">
+
+                <div id="wrap-keterangan-izin" class="hidden">
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Keterangan / Alasan
+                        Izin</label>
+                    <textarea id="input-keterangan-izin" rows="2"
+                        placeholder="Contoh: Ada keperluan kuliah / tugas luar kota..."
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm"></textarea>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">4. Konfirmasi
-                        Kehadiran</label>
-                    <label
-                        class="flex items-center gap-3 p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-50/60 cursor-pointer">
-                        <input type="radio" name="status_hadir" value="Hadir" checked class="w-5 h-5 text-emerald-600">
-                        <div>
-                            <span class="font-extrabold text-emerald-900 text-sm block">HADIR RAPAT</span>
-                            <span class="text-xs text-emerald-700">Saya hadir mengikuti rapat sesuai ketentuan.</span>
-                        </div>
-                    </label>
-                </div>
-                <button type="submit" id="btn-kirim-absen"
-                    class="w-full py-4 px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-sm shadow-lg">Kirim
-                    Absensi Sekarang ✓</button>
+
+                <button type="submit"
+                    class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-md">
+                    Kirim Presensi
+                </button>
             </form>
         </div>
         <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80">

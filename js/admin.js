@@ -92,7 +92,6 @@ async function bukaKelolaAbsen(rapatId, judulRapat) {
     const presensiRapat = dataPresensi.filter(p => p.rapat_id === rapatId);
     const tbody = document.getElementById('tabel-kelola-presensi');
 
-    // Anggota nonaktif tidak dimunculkan di daftar absensi, kecuali jika sudah punya catatan rekap historis
     const anggotaTampil = dataProfiles.filter(m =>
         m.status_aktif !== false || presensiRapat.some(p => p.user_id === m.id)
     );
@@ -102,6 +101,10 @@ async function bukaKelolaAbsen(rapatId, judulRapat) {
         const status = record ? record.status : 'Belum Absen';
         const badgeColor = status === 'Hadir' ? 'bg-emerald-100 text-emerald-700' :
                            status === 'Belum Absen' ? 'bg-slate-100 text-slate-500' : 'bg-amber-100 text-amber-800';
+
+        const ketHtml = record?.keterangan
+            ? `<p class="text-[11px] text-slate-500 mt-1">Alasan: ${record.keterangan}</p>`
+            : '';
 
         const aksiManual = status === 'Hadir'
             ? `<span class="text-xs font-semibold text-emerald-600 italic">✓ Tercatat Hadir</span>`
@@ -114,16 +117,56 @@ async function bukaKelolaAbsen(rapatId, judulRapat) {
         return `<tr>
             <td class="py-3 px-3 font-bold">${m.nama}</td>
             <td class="py-3 px-3 text-xs text-slate-600">${m.kementerian}</td>
-            <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeColor}">${status}</span></td>
+            <td class="py-3 px-3">
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeColor}">${status}</span>
+                ${ketHtml}
+            </td>
             <td class="py-3 px-3">${aksiManual}</td>
         </tr>`;
     }).join('');
 }
 
 async function setStatusManual(rapatId, userId, status, judulRapat) {
-    const { error } = await supabaseClient.from('presensi').upsert({ rapat_id: rapatId, user_id: userId, status }, { onConflict: 'rapat_id,user_id' });
-    if (error) { Swal.fire('Error', error.message, 'error'); return; }
+    let keterangan = null;
+    if (status === 'Izin') {
+        const resKet = await Swal.fire({
+            title: 'Keterangan / Alasan Izin',
+            input: 'text',
+            inputPlaceholder: 'Masukkan alasan izin anggota...',
+            showCancelButton: true,
+            confirmButtonText: 'Simpan Izin',
+            cancelButtonText: 'Batal'
+        });
+        if (!resKet.isConfirmed) return;
+        keterangan = (resKet.value || '').trim() || 'Izin (input admin)';
+    }
+
+    const { error } = await supabaseClient
+        .from('presensi')
+        .upsert({ rapat_id: rapatId, user_id: userId, status, keterangan }, { onConflict: 'rapat_id,user_id' });
+
+    if (error) {
+        Swal.fire('Error', error.message, 'error');
+        return;
+    }
+
     await refreshAllData();
+
+    // Cek akumulasi Alpha anggota setelah data diperbarui: jika >= 3, otomatis nonaktifkan akun
+    if (status === 'Alpha') {
+        const totalAlpha = dataPresensi.filter(p => p.user_id === userId && p.status === 'Alpha').length;
+        const anggota = dataProfiles.find(m => m.id === userId);
+        if (totalAlpha >= 3 && anggota && anggota.status_aktif !== false) {
+            await supabaseClient.from('profiles').update({ status_aktif: false }).eq('id', userId);
+            await refreshAllData();
+            await Swal.fire(
+                'Akun Otomatis Dinonaktifkan',
+                `${anggota.nama} sudah mencapai ${totalAlpha}x Alpha. Akun otomatis dinonaktifkan dan tidak bisa login sampai diaktifkan kembali oleh Admin.`,
+                'warning'
+            );
+        }
+    }
+
     bukaKelolaAbsen(rapatId, judulRapat);
 }
 
@@ -137,6 +180,39 @@ async function editRapat(id, oldJudul, oldAgenda) {
 async function hapusRapat(id) {
     const c = await Swal.fire({ title: 'Hapus Rapat?', icon: 'warning', showCancelButton: true });
     if (c.isConfirmed) { await supabaseClient.from('rapat').delete().eq('id', id); await refreshAllData(); }
+}
+
+function hitungRekapTerurut() {
+    const pembagiRapat = dataRapat.length > 0 ? dataRapat.length : 1;
+
+    const rows = dataProfiles.map(m => {
+        const logs = dataPresensi.filter(p => p.user_id === m.id);
+        const hadir = logs.filter(p => p.status === 'Hadir').length;
+        const izin = logs.filter(p => p.status === 'Izin').length;
+        const sakit = logs.filter(p => p.status === 'Sakit').length;
+        const alpha = logs.filter(p => p.status === 'Alpha').length;
+        const persentase = dataRapat.length > 0 ? Math.round((hadir / pembagiRapat) * 100) : 0;
+
+        return {
+            id: m.id,
+            nama: m.nama,
+            kementerian: m.kementerian,
+            status_aktif: m.status_aktif,
+            hadir,
+            izin,
+            sakit,
+            alpha,
+            persentase
+        };
+    });
+
+    // Urutkan persentase tertinggi di paling atas, terendah di paling bawah
+    rows.sort((a, b) => {
+        if (b.persentase !== a.persentase) return b.persentase - a.persentase;
+        return b.hadir - a.hadir;
+    });
+
+    return rows;
 }
 
 function renderRekap() {
@@ -167,29 +243,76 @@ function renderRekap() {
         options: { responsive: true, maintainAspectRatio: false }
     });
 
-    // Seluruh dataProfiles (termasuk yang nonaktif) tetap masuk rekap & export Excel
+    const sortedRows = hitungRekapTerurut();
     const tbody = document.getElementById('tabel-rekap-excel');
-    tbody.innerHTML = dataProfiles.map((m, idx) => {
-        const logs = dataPresensi.filter(p => p.user_id === m.id);
-        const labelNonaktif = m.status_aktif === false ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 ml-1">Nonaktif</span>` : '';
-        return `<tr><td class="py-3 px-4">${idx + 1}</td><td class="py-3 px-4 font-bold">${m.nama}${labelNonaktif}</td><td class="py-3 px-4 text-xs">${m.kementerian}</td><td class="py-3 px-4 text-center font-bold text-emerald-600">${logs.filter(p => p.status === 'Hadir').length}</td><td class="py-3 px-4 text-center font-bold text-blue-600">${logs.filter(p => p.status === 'Izin').length}</td><td class="py-3 px-4 text-center font-bold text-amber-600">${logs.filter(p => p.status === 'Sakit').length}</td><td class="py-3 px-4 text-center font-bold text-rose-600">${logs.filter(p => p.status === 'Alpha').length}</td></tr>`;
+
+    if (sortedRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-400 text-xs">Belum ada data rekap anggota.</td></tr>';
+        return;
+    }
+
+    const totalHadir = sortedRows.reduce((acc, r) => acc + r.hadir, 0);
+    const totalIzin = sortedRows.reduce((acc, r) => acc + r.izin, 0);
+    const totalSakit = sortedRows.reduce((acc, r) => acc + r.sakit, 0);
+    const totalAlpha = sortedRows.reduce((acc, r) => acc + r.alpha, 0);
+    const rataPersentase = Math.round(sortedRows.reduce((acc, r) => acc + r.persentase, 0) / sortedRows.length);
+
+    const bodyHtml = sortedRows.map((r, idx) => {
+        const labelNonaktif = r.status_aktif === false
+            ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 ml-1">Nonaktif</span>`
+            : '';
+
+        return `<tr>
+            <td class="py-3 px-4">${idx + 1}</td>
+            <td class="py-3 px-4 font-bold">${r.nama}${labelNonaktif}</td>
+            <td class="py-3 px-4 text-xs">${r.kementerian}</td>
+            <td class="py-3 px-4 text-center font-bold text-emerald-600">${r.hadir}</td>
+            <td class="py-3 px-4 text-center font-bold text-blue-600">${r.izin}</td>
+            <td class="py-3 px-4 text-center font-bold text-amber-600">${r.sakit}</td>
+            <td class="py-3 px-4 text-center font-bold text-rose-600">${r.alpha}</td>
+            <td class="py-3 px-4 text-center font-extrabold text-slate-900">${r.persentase}%</td>
+        </tr>`;
     }).join('');
+
+    const footerSummaryRow = `<tr class="bg-amber-50/90 border-t-2 border-amber-300 font-extrabold text-slate-900">
+        <td class="py-3.5 px-4" colspan="3">Rata-Rata / Total Kehadiran Anggota</td>
+        <td class="py-3.5 px-4 text-center text-emerald-700">${totalHadir}</td>
+        <td class="py-3.5 px-4 text-center text-blue-700">${totalIzin}</td>
+        <td class="py-3.5 px-4 text-center text-amber-700">${totalSakit}</td>
+        <td class="py-3.5 px-4 text-center text-rose-700">${totalAlpha}</td>
+        <td class="py-3.5 px-4 text-center text-amber-900">${rataPersentase}%</td>
+    </tr>`;
+
+    tbody.innerHTML = bodyHtml + footerSummaryRow;
 }
 
 function exportToExcel() {
-    const rows = dataProfiles.map((m, idx) => {
-        const logs = dataPresensi.filter(p => p.user_id === m.id);
-        return {
-            No: idx + 1,
-            Nama: m.nama,
-            Kementerian: m.kementerian,
-            Status_Akun: m.status_aktif === false ? 'Nonaktif' : 'Aktif',
-            Hadir: logs.filter(p => p.status === 'Hadir').length,
-            Izin: logs.filter(p => p.status === 'Izin').length,
-            Sakit: logs.filter(p => p.status === 'Sakit').length,
-            Alpha: logs.filter(p => p.status === 'Alpha').length
-        };
-    });
+    const sortedRows = hitungRekapTerurut();
+    const rows = sortedRows.map((r, idx) => ({
+        No: idx + 1,
+        Nama: r.nama,
+        Kementerian: r.kementerian,
+        Hadir: r.hadir,
+        Izin: r.izin,
+        Sakit: r.sakit,
+        Alpha: r.alpha,
+        Persentase: `${r.persentase}%`
+    }));
+
+    if (rows.length > 0) {
+        const rataPersentase = Math.round(sortedRows.reduce((acc, r) => acc + r.persentase, 0) / sortedRows.length);
+        rows.push({
+            No: '',
+            Nama: 'Rata-Rata Kehadiran Anggota',
+            Kementerian: '',
+            Hadir: sortedRows.reduce((acc, r) => acc + r.hadir, 0),
+            Izin: sortedRows.reduce((acc, r) => acc + r.izin, 0),
+            Sakit: sortedRows.reduce((acc, r) => acc + r.sakit, 0),
+            Alpha: sortedRows.reduce((acc, r) => acc + r.alpha, 0),
+            Persentase: `${rataPersentase}%`
+        });
+    }
+
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Rekap Absensi Arunika');
@@ -200,15 +323,16 @@ function renderDaftarAnggota() {
     const tbody = document.getElementById('tabel-daftar-anggota');
     tbody.innerHTML = dataProfiles.map(m => {
         const isAktif = m.status_aktif !== false;
+        const jumlahAlpha = dataPresensi.filter(p => p.user_id === m.id && p.status === 'Alpha').length;
         const badgeStatus = isAktif
             ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Aktif</span>`
-            : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-600">Nonaktif</span>`;
+            : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Nonaktif${jumlahAlpha >= 3 ? ' (3x Alpha)' : ''}</span>`;
 
         const btnToggle = isAktif
             ? `<button onclick="toggleStatusAnggota('${m.id}', false, '${m.nama}')" class="px-2.5 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Nonaktifkan</button>`
             : `<button onclick="toggleStatusAnggota('${m.id}', true, '${m.nama}')" class="px-2.5 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold">Aktifkan</button>`;
 
-        return `<tr class="${isAktif ? '' : 'bg-slate-50/80 opacity-75'}">
+        return `<tr class="${isAktif ? '' : 'bg-slate-50/80 opacity-80'}">
             <td class="py-3.5 px-4 font-bold">${m.nama}</td>
             <td class="py-3.5 px-4 text-xs">${m.nim || '-'}</td>
             <td class="py-3.5 px-4 text-xs">${m.kementerian}</td>
