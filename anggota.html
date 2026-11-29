@@ -30,13 +30,16 @@
                     <p class="text-xs text-amber-700 font-medium">Dashboard Kementrian</p>
                 </div>
             </div>
-            <button onclick="logoutUser()"
-                class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200">Keluar
-            </button>
-            <button onclick="gantiPasswordAnggota()"
-                class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs border border-amber-300 transition">
-                Reset Password
-            </button>
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="gantiPasswordAnggota()"
+                    class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs border border-amber-300 transition whitespace-nowrap">
+                    Reset Password
+                </button>
+                <button onclick="logoutUser()"
+                    class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200 whitespace-nowrap">
+                    Keluar
+                </button>
+            </div>
         </div>
     </nav>
     <main class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 flex-grow space-y-6">
