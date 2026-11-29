@@ -152,18 +152,22 @@ async function setStatusManual(rapatId, userId, status, judulRapat) {
 
     await refreshAllData();
 
-    // Cek akumulasi Alpha anggota setelah data diperbarui: jika >= 3, otomatis nonaktifkan akun
     if (status === 'Alpha') {
         const totalAlpha = dataPresensi.filter(p => p.user_id === userId && p.status === 'Alpha').length;
         const anggota = dataProfiles.find(m => m.id === userId);
         if (totalAlpha >= 3 && anggota && anggota.status_aktif !== false) {
-            await supabaseClient.from('profiles').update({ status_aktif: false }).eq('id', userId);
-            await refreshAllData();
-            await Swal.fire(
-                'Akun Otomatis Dinonaktifkan',
-                `${anggota.nama} sudah mencapai ${totalAlpha}x Alpha. Akun otomatis dinonaktifkan dan tidak bisa login sampai diaktifkan kembali oleh Admin.`,
-                'warning'
-            );
+            const { error: errRpc } = await supabaseClient.rpc('set_status_anggota', {
+                target_user_id: userId,
+                aktif_baru: false
+            });
+            if (!errRpc) {
+                await refreshAllData();
+                await Swal.fire(
+                    'Akun Otomatis Dinonaktifkan',
+                    `${anggota.nama} sudah mencapai ${totalAlpha}x Alpha. Akun otomatis dinonaktifkan dan tidak bisa login sampai diaktifkan kembali oleh Admin.`,
+                    'warning'
+                );
+            }
         }
     }
 
@@ -206,7 +210,6 @@ function hitungRekapTerurut() {
         };
     });
 
-    // Urutkan persentase tertinggi di paling atas, terendah di paling bawah
     rows.sort((a, b) => {
         if (b.persentase !== a.persentase) return b.persentase - a.persentase;
         return b.hadir - a.hadir;
@@ -357,7 +360,10 @@ async function toggleStatusAnggota(id, statusBaru, nama) {
     });
     if (!confirm.isConfirmed) return;
 
-    const { error } = await supabaseClient.from('profiles').update({ status_aktif: statusBaru }).eq('id', id);
+    const { error } = await supabaseClient.rpc('set_status_anggota', {
+        target_user_id: id,
+        aktif_baru: statusBaru
+    });
     if (error) { Swal.fire('Gagal', error.message, 'error'); return; }
 
     Swal.fire('Berhasil!', `Status ${nama} sekarang ${statusBaru ? 'Aktif' : 'Nonaktif'}.`, 'success');

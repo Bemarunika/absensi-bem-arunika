@@ -28,23 +28,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentUser = profile;
     document.getElementById('banner-nama').textContent = profile.nama;
     document.getElementById('banner-kementerian').textContent = `${profile.kementerian} • NIM: ${profile.nim}`;
+    pilihStatusAbsen('Hadir');
 
     await loadRapatAktif();
     await loadDaftarAnggota();
     await loadRiwayatPribadi();
 });
 
-function toggleKeteranganIzin() {
-    const status = document.getElementById('select-status-absen').value;
-    const wrap = document.getElementById('wrap-keterangan-izin');
-    const inputKet = document.getElementById('input-keterangan-izin');
+function pilihStatusAbsen(status) {
+    document.getElementById('status-absen-terpilih').value = status;
 
+    const btnHadir = document.getElementById('btn-status-hadir');
+    const btnIzin = document.getElementById('btn-status-izin');
+    const btnSakit = document.getElementById('btn-status-sakit');
+
+    btnHadir.className = 'status-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 text-slate-700 font-extrabold text-xs transition';
+    btnIzin.className = 'status-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 text-slate-700 font-extrabold text-xs transition';
+    btnSakit.className = 'status-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 font-extrabold text-xs transition';
+
+    if (status === 'Hadir') {
+        btnHadir.className = 'status-btn py-2.5 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-extrabold text-xs transition';
+    } else if (status === 'Izin') {
+        btnIzin.className = 'status-btn py-2.5 px-3 rounded-xl border-2 border-blue-600 bg-blue-600 text-white font-extrabold text-xs transition';
+    } else if (status === 'Sakit') {
+        btnSakit.className = 'status-btn py-2.5 px-3 rounded-xl border-2 border-amber-500 bg-amber-500 text-slate-950 font-extrabold text-xs transition';
+    }
+
+    const wrapKet = document.getElementById('wrap-keterangan-izin');
+    const inputKet = document.getElementById('input-keterangan-izin');
     if (status === 'Izin') {
-        wrap.classList.remove('hidden');
-        inputKet.required = true;
+        wrapKet.classList.remove('hidden');
+        inputKet.focus();
     } else {
-        wrap.classList.add('hidden');
-        inputKet.required = false;
+        wrapKet.classList.add('hidden');
         inputKet.value = '';
     }
 }
@@ -114,7 +130,7 @@ document.getElementById('form-absen-anggota').addEventListener('submit', async (
     e.preventDefault();
     const rapatId = document.getElementById('select-rapat').value;
     const anggotaId = document.getElementById('select-anggota').value;
-    const status = document.getElementById('select-status-absen').value;
+    const status = document.getElementById('status-absen-terpilih').value;
     const keterangan = status === 'Izin'
         ? document.getElementById('input-keterangan-izin').value.trim()
         : null;
@@ -125,7 +141,7 @@ document.getElementById('form-absen-anggota').addEventListener('submit', async (
     }
 
     if (status === 'Izin' && !keterangan) {
-        Swal.fire('Perhatian', 'Silakan isi keterangan / alasan izin terlebih dahulu.', 'warning');
+        Swal.fire('Perhatian', 'Silakan isi alasan / keterangan izin terlebih dahulu.', 'warning');
         return;
     }
 
@@ -143,7 +159,7 @@ document.getElementById('form-absen-anggota').addEventListener('submit', async (
     }
 
     e.target.reset();
-    toggleKeteranganIzin();
+    pilihStatusAbsen('Hadir');
     document.getElementById('auto-kementerian').value = currentUser.kementerian;
     Swal.fire('Presensi Berhasil!', `Status ${status} kamu telah tercatat.`, 'success');
     await loadRiwayatPribadi();

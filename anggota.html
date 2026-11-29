@@ -79,21 +79,30 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Status Kehadiran</label>
-                    <select id="select-status-absen" required onchange="toggleKeteranganIzin()"
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold">
-                        <option value="Hadir" selected>Hadir</option>
-                        <option value="Izin">Izin</option>
-                        <option value="Sakit">Sakit</option>
-                    </select>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Pilih Status
+                        Kehadiran</label>
+                    <input type="hidden" id="status-absen-terpilih" value="Hadir">
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <button type="button" id="btn-status-hadir" onclick="pilihStatusAbsen('Hadir')"
+                            class="status-btn py-2.5 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-extrabold text-xs transition">
+                            Hadir
+                        </button>
+                        <button type="button" id="btn-status-izin" onclick="pilihStatusAbsen('Izin')"
+                            class="status-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 text-slate-700 font-extrabold text-xs transition">
+                            Izin
+                        </button>
+                        <button type="button" id="btn-status-sakit" onclick="pilihStatusAbsen('Sakit')"
+                            class="status-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 font-extrabold text-xs transition">
+                            Sakit
+                        </button>
+                    </div>
                 </div>
 
                 <div id="wrap-keterangan-izin" class="hidden">
-                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Keterangan / Alasan
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Alasan / Keterangan
                         Izin</label>
-                    <textarea id="input-keterangan-izin" rows="2"
-                        placeholder="Contoh: Ada keperluan kuliah / tugas luar kota..."
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm"></textarea>
+                    <textarea id="input-keterangan-izin" rows="2" placeholder="Tuliskan alasan kamu izin..."
+                        class="w-full px-4 py-3 rounded-xl border border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"></textarea>
                 </div>
 
                 <button type="submit"
